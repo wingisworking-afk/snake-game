@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:#10151c; color:#e8edf2; font-family:system-ui,sans-serif; }
+  canvas { width:min(90vw,400px); height:min(90vw,400px); background:#1b232e; border-radius:8px; touch-action:none; }
+  p { margin:0; }
+</style>
+</head>
+<body>
+<h1>Snake</h1>
+<p>Score: <span id="score">0</span></p>
+<canvas id="game" width="400" height="400"></canvas>
+<p id="msg">Press an arrow key or swipe to start</p>
+<script>
+const ctx = document.getElementById('game').getContext('2d');
+const scoreEl = document.getElementById('score');
+const msg = document.getElementById('msg');
+const N = 20, S = 20;
+let snake, dir, queue, food, score, running, over;
+
+function reset() {
+  snake = [{x:10, y:10}];
+  dir = {x:0, y:0};
+  queue = [];
+  score = 0;
+  running = false;
+  over = false;
+  scoreEl.textContent = 0;
+  placeFood();
+  draw();
+}
+
+function placeFood() {
+  const free = [];
+  for (let x = 0; x < N; x++)
+    for (let y = 0; y < N; y++)
+      if (!snake.some(p => p.x === x && p.y === y)) free.push({x, y});
+  food = free[Math.floor(Math.random() * free.length)];
+}
+
+function turn(x, y) {
+  if (over) reset();
+  const last = queue.length ? queue[queue.length - 1] : dir;
+  // ignore reversing into yourself or repeating the same direction
+  if (snake.length > 1 && x === -last.x && y === -last.y) return;
+  if (x === last.x && y === last.y) return;
+  if (queue.length < 2) queue.push({x, y});
+  running = true;
+  msg.textContent = '';
+}
+
+function end(text) {
+  running = false;
+  over = true;
+  msg.textContent = text + ' Press an arrow key or swipe to play again';
+}
+
+function step() {
+  if (!running) return;
+  if (queue.length) dir = queue.shift();
+  const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+  const eating = food && head.x === food.x && head.y === food.y;
+  const body = eating ? snake : snake.slice(0, -1); // the tail moves away unless eating
+  if (head.x < 0 || head.y < 0 || head.x >= N || head.y >= N ||
+      body.some(p => p.x === head.x && p.y === head.y)) return end('Game over!');
+  snake.unshift(head);
+  if (eating) {
+    scoreEl.textContent = ++score;
+    placeFood();
+  } else {
+    snake.pop();
+  }
+  draw();
+  if (!food) end('You win!');
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 400, 400);
+  if (food) {
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillRect(food.x * S + 2, food.y * S + 2, S - 4, S - 4);
+  }
+  ctx.fillStyle = '#51cf66';
+  snake.forEach(p => ctx.fillRect(p.x * S + 1, p.y * S + 1, S - 2, S - 2));
+}
+
+const keys = {ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0]};
+addEventListener('keydown', e => {
+  if (keys[e.key]) { e.preventDefault(); turn(...keys[e.key]); }
+});
+
+let start;
+const canvas = document.getElementById('game');
+canvas.addEventListener('pointerdown', e => start = {x:e.clientX, y:e.clientY});
+canvas.addEventListener('pointerup', e => {
+  if (!start) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  Math.abs(dx) > Math.abs(dy) ? turn(Math.sign(dx), 0) : turn(0, Math.sign(dy));
+});
+
+reset();
+setInterval(step, 120);
+</script>
+</body>
+</html>
